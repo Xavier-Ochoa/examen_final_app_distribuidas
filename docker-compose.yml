@@ -1,0 +1,66 @@
+version: "3.9"
+
+services:
+
+  db-init:
+    build: ./db
+    container_name: db_init
+    volumes:
+      - db_data:/data
+
+
+  server1:
+    build: ./app
+    container_name: server1
+    environment:
+      - DB_PATH=/data/examenad.db
+      - SERVER_NAME=server1
+    volumes:
+      - db_data:/data:ro
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    expose:
+      - "5000"
+
+  server2:
+    build: ./app
+    container_name: server2
+    environment:
+      - DB_PATH=/data/examenad.db
+      - SERVER_NAME=server2
+    volumes:
+      - db_data:/data:ro
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    expose:
+      - "5000"
+
+
+  loadbalancer:
+    image: nginx:alpine
+    container_name: loadbalancer
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - server1
+      - server2
+
+
+  mapreduce:
+    build: ./mapreduce
+    container_name: mapreduce
+    environment:
+      - DATOS_URL=http://loadbalancer/datos
+      - NUM_MAPPERS=4
+      - LLAMADAS_DEMO_BALANCEO=4
+    ports:
+      - "5003:5000"
+    depends_on:
+      - loadbalancer
+
+volumes:
+  db_data:
